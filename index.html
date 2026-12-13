@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0050be">
+  <meta name="description" content="Aplicación web multiplataforma para ingresar, validar, visualizar y copiar números de guías de envío Zoom de 10 dígitos.">
+
+  <!-- PWA & iOS Safari -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Guías Zoom">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <title>Guías Zoom | Control de Envíos</title>
+  <link rel="stylesheet" href="css/styles.css">
+
+  <script defer src="js/guide-utils.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Encabezado corporativo -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 44 44" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="44" height="44" rx="12" fill="url(#zoomLogoGrad)" />
+              <path d="M11 16H27L13 28H29" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="32.5" cy="16" r="2.8" fill="#93C5FD" />
+              <defs>
+                <linearGradient id="zoomLogoGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0056D2" />
+                  <stop offset="1" stop-color="#003B99" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-name-row">
+              <span class="brand-name">ZOOM</span>
+              <span class="brand-pill">Guías de Envío</span>
+            </div>
+            <p class="brand-subtitle">Gestión rápida de guías de 10 dígitos</p>
+          </div>
+        </div>
+
+        <button id="installAppBtn" type="button" class="btn-install" hidden aria-label="Instalar aplicación en el dispositivo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Instalar App</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Selector de función: Registrar vs Visualizar -->
+      <nav class="mode-switcher" role="tablist" aria-label="Seleccionar función">
+        <button
+          id="tabRegister"
+          type="button"
+          class="mode-btn is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panelRegister"
+          data-mode="register"
+        >
+          <span class="mode-btn-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+          </span>
+          <span class="mode-btn-text">
+            <span class="mode-btn-title">Registrar guías</span>
+            <span class="mode-btn-desc">Ingresar nuevas de 10 dígitos</span>
+          </span>
+        </button>
+
+        <button
+          id="tabView"
+          type="button"
+          class="mode-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panelView"
+          data-mode="view"
+        >
+          <span class="mode-btn-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </span>
+          <span class="mode-btn-text">
+            <span class="mode-btn-title">Visualizar guías</span>
+            <span class="mode-btn-desc">Ver y copiar registradas</span>
+          </span>
+          <span id="navGuideBadge" class="mode-badge" aria-label="Cantidad de guías registradas">0</span>
+        </button>
+      </nav>
+
+      <!-- FUNCIÓN 1: Solo Registrar Guías -->
+      <section
+        id="panelRegister"
+        class="mode-panel"
+        role="tabpanel"
+        aria-labelledby="tabRegister"
+      >
+        <div class="card entry-card">
+          <div class="entry-header">
+            <h1 id="entryTitle" class="entry-title">Registrar nueva guía</h1>
+            <span id="digitProgress" class="digit-counter" aria-live="polite">0 / 10 dígitos</span>
+          </div>
+
+          <form id="guideForm" class="guide-form" novalidate>
+            <div class="input-group">
+              <label for="guideInput" class="sr-only">Número de guía Zoom (10 dígitos numéricos)</label>
+              <div class="input-wrapper" id="inputWrapper">
+                <span class="input-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M7 8v8M11 8v8M15 8v8M18 8v8" />
+                  </svg>
+                </span>
+                <input
+                  id="guideInput"
+                  name="guideNumber"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="10"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="done"
+                  placeholder="Ej: 1234567890"
+                  aria-describedby="inputFeedback"
+                >
+                <button
+                  id="clearInputBtn"
+                  type="button"
+                  class="btn-clear-input"
+                  title="Limpiar campo"
+                  aria-label="Limpiar número ingresado"
+                  hidden
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+
+              <button id="addGuideBtn" type="submit" class="btn-primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>AGREGAR GUÍA</span>
+              </button>
+            </div>
+
+            <p id="inputFeedback" class="input-feedback" role="status" aria-live="polite">
+              Escribe o pega un número de guía de exactamente 10 dígitos numéricos.
+            </p>
+          </form>
+
+          <div class="register-footer">
+            <div class="register-status">
+              <span class="register-status-dot" aria-hidden="true"></span>
+              <span>Total guardado: <strong id="registerTotalLabel">0 guías</strong></span>
+            </div>
+            <button id="goToViewBtn" type="button" class="btn-link-view">
+              <span>Ver guías registradas</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- FUNCIÓN 2: Solo Visualizar Guías Registradas -->
+      <section
+        id="panelView"
+        class="mode-panel"
+        role="tabpanel"
+        aria-labelledby="tabView"
+        hidden
+      >
+        <div class="summary-bar" aria-label="Resumen y acciones de la lista">
+          <div class="counter-box">
+            <span id="guideCountNumber" class="counter-number">0</span>
+            <span id="guideCountLabel" class="counter-label">guías registradas</span>
+          </div>
+
+          <div class="bulk-actions">
+            <button id="copyAllBtn" type="button" class="btn-secondary" disabled>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span id="copyAllLabel">Copiar todas</span>
+            </button>
+
+            <button id="clearAllBtn" type="button" class="btn-danger-outline" disabled>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+              </svg>
+              <span>Limpiar lista</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card list-card" aria-labelledby="listHeading">
+          <div class="list-card-header">
+            <h2 id="listHeading" class="list-heading">Guías registradas</h2>
+            <span id="listSubHint" class="list-subhint">Más recientes primero</span>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                <line x1="12" y1="22.08" x2="12" y2="12" />
+              </svg>
+            </div>
+            <p class="empty-title">Aún no hay guías registradas</p>
+            <p class="empty-desc">Cambia a la función <strong>Registrar guías</strong> para agregar tu primer número de 10 dígitos.</p>
+            <button id="emptyGoRegisterBtn" type="button" class="btn-primary empty-cta">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Ir a registrar guías</span>
+            </button>
+          </div>
+
+          <ul id="guideList" class="guide-list" aria-live="polite"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de confirmación para limpiar lista -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc" hidden>
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      </div>
+      <h2 id="modalTitle" class="modal-title">¿Limpiar toda la lista?</h2>
+      <p id="modalDesc" class="modal-desc">Se eliminarán todas las guías registradas. Esta acción no se puede deshacer.</p>
+      <div class="modal-actions">
+        <button id="cancelClearBtn" type="button" class="btn-modal-cancel">Cancelar</button>
+        <button id="confirmClearBtn" type="button" class="btn-modal-confirm">Sí, eliminar todas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación flotante (Toast) -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMessage" class="toast-message"></span>
+    <button id="toastUndoBtn" type="button" class="toast-undo" hidden>Deshacer</button>
+  </div>
+</body>
+</html>
